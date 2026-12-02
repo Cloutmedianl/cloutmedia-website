@@ -28,7 +28,7 @@
 
   // één keer rustig binnenkomen
   const io=('IntersectionObserver' in window&&!reduce)?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12,rootMargin:'0px 0px -40px 0px'}):null;
-  $$('.rv,.word,.fan').forEach(el=>io?io.observe(el):el.classList.add('in'));
+  $$('.rv,.word,.fan,.apost').forEach(el=>io?io.observe(el):el.classList.add('in'));
 
   // hero: telefoon kantelt licht mee met de muis (alleen computer)
   const tilt=$('.tilt'),stage=$('.stage');
@@ -94,7 +94,7 @@
         box.querySelectorAll('.pick').forEach(btn=>btn.addEventListener('click',()=>{ans.push(+btn.dataset.v);i++;swap()}));}
       else{const {fit,ideal}=advise(ans),f=P[fit],id=P[ideal];
         const txt=fit===ideal?`Ons advies: <b>${f[0]} · ${f[1]}</b>. ${f[2]}`:`Binnen je budget past <b>${f[0]} · ${f[1]}</b>, maar voor wat je wilt bereiken raden we <b>${id[0]} · ${id[1]}</b> aan.`;
-        box.innerHTML=`<p data-fit="${fit}" data-ideal="${ideal}">${txt}</p><button type="button" class="again">Opnieuw</button>`;
+        box.innerHTML=`<p data-fit="${fit}" data-ideal="${ideal}">${txt}</p><button type="button" class="again">Opnieuw</button>`;window.__cmMonth&&window.__cmMonth(ideal);
         box.querySelector('.again').addEventListener('click',()=>{i=0;ans=[];swap()});}
     };
     const swap=()=>{if(reduce){paint();box.querySelector('button')?.focus({preventScroll:true});return}box.classList.add('out');setTimeout(()=>{paint();box.classList.remove('out');box.querySelector('button')?.focus({preventScroll:true})},220)};
@@ -142,8 +142,66 @@
   if(sws.length){
     if(reduce){sws.forEach(w=>w.classList.add('on'))}
     else{const st=$('.st');let q=0;
-      const upd=()=>{q=0;const r=st.getBoundingClientRect(),vh=innerHeight;const p=Math.min(1,Math.max(0,(vh*.85-r.top)/(r.height+vh*.35)));const n=Math.round(p*sws.length);sws.forEach((w,i)=>w.classList.toggle('on',i<n))};
+      const upd=()=>{q=0;const r=st.getBoundingClientRect(),vh=innerHeight;const p=Math.min(1,Math.max(0,(vh*.9-r.top)/(r.height+vh*.25)));const n=Math.round(p*sws.length);sws.forEach((w,i)=>w.classList.toggle('on',i<n))};
       addEventListener('scroll',()=>{if(!q)q=requestAnimationFrame(upd)},{passive:true});upd();}
+  }
+
+
+  // HERO A: van stil naar strak. Tegels wisselen één voor één tijdens het scrollen (scroll wordt nooit geblokkeerd)
+  const hs=$('.hero .stage'),tl=$$('.grid9 .tl');
+  if(hs&&tl.length&&!reduce){
+    hs.classList.add('live');
+    const ph=hs.querySelector('.phone');let q=0,last=-1;
+    const order=tl.map((t,i)=>i).sort((a,b)=>((a*7)%tl.length)-((b*7)%tl.length));
+    const upd=()=>{q=0;const r=ph.getBoundingClientRect(),vh=innerHeight;
+      const start=vh*.95,end=vh*.15;                   // bovenkant telefoon van 95% naar 15% van het scherm
+      const top0=r.top+scrollY;const s0=Math.max(0,top0-start),s1=Math.max(s0+vh*.35,top0-end);
+      const p=Math.min(1,Math.max(0,(scrollY-s0)/(s1-s0)));
+      const n=Math.round(p*tl.length);if(n===last)return;last=n;
+      order.forEach((k,i)=>tl[k].classList.toggle('on',i<n));
+      hs.classList.toggle('fin',n>=tl.length)};
+    addEventListener('scroll',()=>{if(!q)q=requestAnimationFrame(upd)},{passive:true});addEventListener('resize',upd);upd();
+  }
+
+  // knoppen: licht magnetisch effect (alleen computer)
+  if(!reduce&&matchMedia('(pointer:fine)').matches){
+    $$('.btn-main').forEach(b=>{
+      b.addEventListener('pointermove',e=>{const r=b.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/r.width,y=(e.clientY-r.top-r.height/2)/r.height;b.classList.add('mag');b.style.translate=`${(x*8).toFixed(1)}px ${(y*6).toFixed(1)}px`});
+      b.addEventListener('pointerleave',()=>{b.classList.remove('mag');b.style.translate=''});
+    });
+    // zachte mint lichtvlek over de pakketkaarten
+    $$('.plan').forEach(c=>c.addEventListener('pointermove',e=>{const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')}));
+  }
+
+  // jouw maand in beeld
+  const mo=$('.month');
+  if(mo){
+    const tabs=$$('.mtabs [role=tab]'),sum=mo.querySelector('.msum');
+    const T={start:'Start: 8 posts per maand op Instagram en Facebook.',compleet:'Compleet: 8 posts en 4 Reels/TikToks per maand, ook op TikTok.',premium:'Premium: alles van Compleet, plus je Google Bedrijfsprofiel en website-aanpassingen naar wens.'};
+    const set=k=>{mo.dataset.p=k;tabs.forEach(t=>t.setAttribute('aria-selected',t.dataset.p===k?'true':'false'));sum.textContent=T[k]};
+    tabs.forEach(t=>t.addEventListener('click',()=>set(t.dataset.p)));
+    mo.querySelector('.mtabs').addEventListener('keydown',e=>{const k=tabs.findIndex(t=>t.getAttribute('aria-selected')==='true');let n;if(e.key==='ArrowRight')n=(k+1)%3;else if(e.key==='ArrowLeft')n=(k+2)%3;else return;tabs[n].click();tabs[n].focus()});
+    set('compleet');window.__cmMonth=set;
+  }
+
+  // vragen: zoeken en vaste groepsnavigatie
+  const fs=$('#fqsearch');
+  if(fs){
+    const groups=$$('.fqg'),none=$('#fqnone'),links=$$('.fqnav a');
+    const norm=t=>t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+    fs.addEventListener('input',()=>{const v=norm(fs.value.trim());let any=0;
+      groups.forEach(g=>{let c=0;g.querySelectorAll('details').forEach(dt=>{const hit=!v||norm(dt.textContent).includes(v);dt.hidden=!hit;if(hit)c++});g.hidden=!c;any+=c});
+      none.hidden=!!any});
+    const spy=()=>{let cur=groups[0];groups.forEach(g=>{if(!g.hidden&&g.getBoundingClientRect().top<200)cur=g});links.forEach(a=>a.setAttribute('aria-current',a.hash==='#'+cur.id?'true':'false'))};
+    addEventListener('scroll',()=>requestAnimationFrame(spy),{passive:true});spy();
+  }
+
+  // juridisch: inhoudsopgave volgt mee
+  const toc=$$('.toc a');
+  if(toc.length){
+    const hs2=toc.map(a=>$(a.hash));
+    const spy=()=>{let k=0;hs2.forEach((h,i)=>{if(h&&h.getBoundingClientRect().top<160)k=i});toc.forEach((a,i)=>a.setAttribute('aria-current',i===k?'true':'false'))};
+    addEventListener('scroll',()=>requestAnimationFrame(spy),{passive:true});spy();
   }
 
   // zwevende balk op mobiel: pas na de hero, niet op de scanpagina
